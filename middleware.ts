@@ -1,6 +1,12 @@
 import { type NextRequest } from "next/server";
 import { updateSession } from "@/lib/supabase/middleware";
 
+// Next 16 deprecates `middleware.ts` in favour of `proxy.ts`, but proxy always runs on
+// the Node.js runtime, and OpenNext's Cloudflare adapter marks Node middleware as
+// experimental ("not officially maintained"). Middleware stays on the edge runtime,
+// which OpenNext fully supports, so we keep this file until that changes. The build
+// prints a deprecation warning; that is expected.
+
 export async function middleware(request: NextRequest) {
   return await updateSession(request);
 }
