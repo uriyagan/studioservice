@@ -57,46 +57,14 @@ export function ProjectRow({
 
   return (
     <Card>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
+      {/* Name gets its own line (with the actions) so long domains aren't cut. */}
+      <div className="flex items-start justify-between gap-3">
         <Link
           href={`/admin/projects/${project.id}`}
-          className="min-w-0 break-words font-semibold text-slate-900 hover:text-primary hover:underline sm:max-w-[200px] sm:shrink sm:truncate"
+          className="min-w-0 break-all font-semibold text-slate-900 hover:text-primary hover:underline"
         >
           {project.name}
         </Link>
-
-        <div className="min-w-0 sm:flex-1">
-          {project.is_build ? (
-            <span className="inline-block max-w-full truncate rounded-full bg-slate-100 px-2.5 py-1 align-middle text-xs font-medium text-slate-600">
-              פרוייקט הקמה
-            </span>
-          ) : project.is_retainer ? (
-            <span className="inline-block max-w-full truncate rounded-full bg-primary-light px-2.5 py-1 align-middle text-xs font-medium text-primary">
-              ריטיינר · שעות בלתי מוגבלות
-            </span>
-          ) : (
-            (() => {
-              const total = Number(project.total_hours_allocated) || 0;
-              const remaining = Math.max(0, Number(project.hours_remaining) || 0);
-              const pct = total > 0 ? Math.round((remaining / total) * 100) : 0;
-              const bar = pct <= 20 ? "bg-red-500" : pct <= 50 ? "bg-amber-500" : "bg-emerald-500";
-              return (
-                <div
-                  className="flex items-center gap-3"
-                  title={`נוצלו ${formatHours(project.hours_used)} מתוך ${formatHours(project.total_hours_allocated)}`}
-                >
-                  <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-slate-100">
-                    <div className={`h-full rounded-full transition-all ${bar}`} style={{ width: `${pct}%` }} />
-                  </div>
-                  <span className="shrink-0 whitespace-nowrap text-sm">
-                    <b className="text-slate-800">{pct}%</b> <span className="text-slate-500">נותרו</span>
-                  </span>
-                </div>
-              );
-            })()
-          )}
-        </div>
-
         <div className="flex shrink-0 items-center gap-1">
           <Button
             variant="ghost"
@@ -120,6 +88,38 @@ export function ProjectRow({
             <DeleteBtn />
           </form>
         </div>
+      </div>
+
+      <div className="mt-3">
+        {project.is_build ? (
+          <span className="inline-block max-w-full truncate rounded-full bg-slate-100 px-2.5 py-1 align-middle text-xs font-medium text-slate-600">
+            פרוייקט הקמה
+          </span>
+        ) : project.is_retainer ? (
+          <span className="inline-block max-w-full truncate rounded-full bg-primary-light px-2.5 py-1 align-middle text-xs font-medium text-primary">
+            ריטיינר · שעות בלתי מוגבלות
+          </span>
+        ) : (
+          (() => {
+            const total = Number(project.total_hours_allocated) || 0;
+            const remaining = Math.max(0, Number(project.hours_remaining) || 0);
+            const pct = total > 0 ? Math.round((remaining / total) * 100) : 0;
+            const bar = pct <= 20 ? "bg-red-500" : pct <= 50 ? "bg-amber-500" : "bg-emerald-500";
+            return (
+              <div
+                className="flex items-center gap-3"
+                title={`נוצלו ${formatHours(project.hours_used)} מתוך ${formatHours(project.total_hours_allocated)}`}
+              >
+                <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-slate-100">
+                  <div className={`h-full rounded-full transition-all ${bar}`} style={{ width: `${pct}%` }} />
+                </div>
+                <span className="shrink-0 whitespace-nowrap text-sm">
+                  <b className="text-slate-800">{pct}%</b> <span className="text-slate-500">נותרו</span>
+                </span>
+              </div>
+            );
+          })()
+        )}
       </div>
 
       {editing && (

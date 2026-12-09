@@ -223,35 +223,95 @@ export async function updateClientDetails(
   }
 }
 
-// Assign this client to the checked projects (and unassign projects
-// that were theirs but are now unchecked).
+// Set which projects this client is a member of (project_members), from the
+// checkboxes on the client page. Never touches projects.client_id: the
+// primary client is changed only from the project page (setProjectOwner).
+// Projects the client owns are shown checked + disabled, so they're skipped.
 export async function assignProjects(
   _prev: Result,
   formData: FormData
 ): Promise<Result> {
   try {
-    const { supabase } = await assertAdmin();
+    await assertAdmin();
     const clientId = String(formData.get("client_id") ?? "");
     if (!clientId) return { ok: false, error: "מזהה לקוח חסר" };
     const checked = formData.getAll("project_ids").map(String);
+    const admin = createAdminClient() as unknown as { from: (t: string) => any };
 
-    // Unassign projects currently this client's but not checked.
-    const { data: current } = await supabase
-      .from("projects")
-      .select("id")
-      .eq("client_id", clientId);
-    const currentIds = ((current ?? []) as { id: string }[]).map((p) => p.id);
-    const toUnassign = currentIds.filter((id) => !checked.includes(id));
+    const [{ data: current, error: curErr }, { data: owned, error: ownErr }] = await Promise.all([
+      admin.from("project_members").select("project_id").eq("profile_id", clientId),
+      admin.from("projects").select("id").eq("client_id", clientId),
+    ]);
+    if (curErr || ownErr) return { ok: false, error: (curErr ?? ownErr).message };
+    const ownedIds = new Set(((owned ?? []) as { id: string }[]).map((p) => p.id));
+    const currentIds = ((current ?? []) as { project_id: string }[]).map((m) => m.project_id);
 
-    if (toUnassign.length) {
-      await supabase.from("projects").update({ client_id: null }).in("id", toUnassign);
+    const toRemove = currentIds.filter((id) => !checked.includes(id) && !ownedIds.has(id));
+    const toAdd = checked.filter((id) => !currentIds.includes(id) && !ownedIds.has(id));
+
+    if (toRemove.length) {
+      const { error } = await admin
+        .from("project_members")
+        .delete()
+        .eq("profile_id", clientId)
+        .in("project_id", toRemove);
+      if (error) return { ok: false, error: error.message };
     }
-    if (checked.length) {
-      await supabase.from("projects").update({ client_id: clientId }).in("id", checked);
+    if (toAdd.length) {
+      const { error } = await admin
+        .from("project_members")
+        .upsert(
+          toAdd.map((project_id) => ({ project_id, profile_id: clientId })),
+          { onConflict: "project_id,profile_id" }
+        );
+      if (error) return { ok: false, error: error.message };
     }
 
     revalidatePath(`/admin/clients/${clientId}`);
+    for (const id of [...toAdd, ...toRemove]) revalidatePath(`/admin/projects/${id}`);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+// Make a member the project's primary client (projects.client_id). The
+// previous owner stays on the project as a member, so nobody loses access.
+export async function setProjectOwner(
+  _prev: Result,
+  formData: FormData
+): Promise<Result> {
+  try {
+    await assertAdmin();
+    const projectId = String(formData.get("project_id") ?? "");
+    const profileId = String(formData.get("profile_id") ?? "");
+    if (!projectId || !profileId) return { ok: false, error: "מידע חסר" };
+    const admin = createAdminClient() as unknown as { from: (t: string) => any };
+
+    const { data: proj, error: readErr } = await admin
+      .from("projects")
+      .select("client_id")
+      .eq("id", projectId)
+      .maybeSingle();
+    if (readErr) return { ok: false, error: readErr.message };
+    const prevOwner = (proj?.client_id as string | null) ?? null;
+    if (prevOwner === profileId) return { ok: true };
+
+    if (prevOwner) {
+      const { error } = await admin
+        .from("project_members")
+        .upsert({ project_id: projectId, profile_id: prevOwner }, { onConflict: "project_id,profile_id" });
+      if (error) return { ok: false, error: error.message };
+    }
+    const { error: upErr } = await admin.from("projects").update({ client_id: profileId }).eq("id", projectId);
+    if (upErr) return { ok: false, error: upErr.message };
+    // The new owner no longer needs a separate membership row.
+    await admin.from("project_members").delete().eq("project_id", projectId).eq("profile_id", profileId);
+
+    revalidatePath(`/admin/projects/${projectId}`);
     revalidatePath("/admin/projects");
+    if (prevOwner) revalidatePath(`/admin/clients/${prevOwner}`);
+    revalidatePath(`/admin/clients/${profileId}`);
     return { ok: true };
   } catch (e) {
     return { ok: false, error: (e as Error).message };

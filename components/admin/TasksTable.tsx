@@ -156,8 +156,15 @@ export function TasksTable({
       })
     );
   }, []);
-  const isUnread = (t: TaskRow) =>
-    !!t.lastInboundAt && new Date(t.lastInboundAt).getTime() > (reads[t.id] ?? 0);
+  // Completing a task counts as handling every message that came before it,
+  // so a completed task is unread only for a message newer than completed_at.
+  // (A client reply normally reopens the task, so this is the rare case.)
+  const isUnread = (t: TaskRow) => {
+    if (!t.lastInboundAt) return false;
+    const inbound = new Date(t.lastInboundAt).getTime();
+    if (t.status === "completed" && t.completed_at && inbound <= new Date(t.completed_at).getTime()) return false;
+    return inbound > (reads[t.id] ?? 0);
+  };
 
   const openTask = (t: TaskRow) => router.push(`/admin/tasks/${t.id}`);
 

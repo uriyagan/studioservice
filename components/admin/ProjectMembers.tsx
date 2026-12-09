@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { useFormStatus } from "react-dom";
-import { addProjectMember, removeProjectMember } from "@/app/actions/clients";
+import { addProjectMember, removeProjectMember, setProjectOwner } from "@/app/actions/clients";
 import { Button } from "@/components/ui/Button";
 import { Trash2, Loader2 } from "@/components/icons";
 
@@ -19,6 +19,15 @@ function AddBtn() {
   return (
     <Button type="submit" disabled={pending}>
       {pending ? "מוסיף..." : "הוספה"}
+    </Button>
+  );
+}
+
+function MakeOwnerBtn() {
+  const { pending } = useFormStatus();
+  return (
+    <Button type="submit" variant="ghost" disabled={pending} className="px-2 py-1 text-xs">
+      {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : "הגדרה כלקוח ראשי"}
     </Button>
   );
 }
@@ -44,7 +53,9 @@ export function ProjectMembers({
   clients: MemberRow[];
 }) {
   const [addState, addAction] = useActionState(addProjectMember, initial);
-  const [, removeAction] = useActionState(removeProjectMember, initial);
+  const [removeState, removeAction] = useActionState(removeProjectMember, initial);
+  const [ownerState, ownerAction] = useActionState(setProjectOwner, initial);
+  const owner = ownerId ? clients.find((c) => c.id === ownerId) : undefined;
   const [pick, setPick] = useState("");
 
   // Candidates = clients who aren't already the owner or a member.
@@ -56,8 +67,17 @@ export function ProjectMembers({
 
   return (
     <div className="space-y-3">
+      {owner && (
+        <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-2">
+          <div className="min-w-0">
+            <p className="truncate text-sm font-medium text-slate-800">{owner.name || owner.email}</p>
+            {owner.name && <p className="truncate text-xs text-slate-500">{owner.email}</p>}
+          </div>
+          <span className="text-xs text-primary">לקוח ראשי</span>
+        </div>
+      )}
       {members.length === 0 ? (
-        <p className="text-sm text-slate-400">אין משתתפים נוספים. רק בעל הפרויקט רואה אותו.</p>
+        <p className="text-sm text-slate-400">אין משתתפים נוספים. רק הלקוח הראשי רואה את הפרויקט.</p>
       ) : (
         <ul className="divide-y divide-slate-100">
           {members.map((m) => (
@@ -66,11 +86,18 @@ export function ProjectMembers({
                 <p className="truncate text-sm font-medium text-slate-800">{m.name || m.email}</p>
                 {m.name && <p className="truncate text-xs text-slate-500">{m.email}</p>}
               </div>
-              <form action={removeAction}>
-                <input type="hidden" name="project_id" value={projectId} />
-                <input type="hidden" name="profile_id" value={m.id} />
-                <RemoveBtn />
-              </form>
+              <div className="flex shrink-0 items-center gap-1">
+                <form action={ownerAction}>
+                  <input type="hidden" name="project_id" value={projectId} />
+                  <input type="hidden" name="profile_id" value={m.id} />
+                  <MakeOwnerBtn />
+                </form>
+                <form action={removeAction}>
+                  <input type="hidden" name="project_id" value={projectId} />
+                  <input type="hidden" name="profile_id" value={m.id} />
+                  <RemoveBtn />
+                </form>
+              </div>
             </li>
           ))}
         </ul>
@@ -94,7 +121,9 @@ export function ProjectMembers({
         </select>
         <AddBtn />
       </form>
-      {addState.error && <p className="text-sm text-red-600">{addState.error}</p>}
+      {[addState, removeState, ownerState].map(
+        (st, i) => st.error && <p key={i} className="text-sm text-red-600">{st.error}</p>
+      )}
     </div>
   );
 }

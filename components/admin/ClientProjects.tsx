@@ -32,9 +32,11 @@ function Save() {
 export function ClientProjects({
   clientId,
   projects,
+  memberProjectIds,
 }: {
   clientId: string;
   projects: ProjectOpt[];
+  memberProjectIds: string[];
 }) {
   const [state, action] = useActionState(assignProjects, initial);
   const [msg, setMsg] = useState(false);
@@ -52,14 +54,26 @@ export function ClientProjects({
       <div className="divide-y divide-slate-100">
         {projects.length === 0 && <p className="py-2 text-sm text-slate-400">אין פרויקטים.</p>}
         {projects.map((p) => {
-          const mine = p.client_id === clientId;
-          const takenByOther = p.client_id && !mine;
+          // Owner = primary client (changed only from the project page), so the
+          // box is locked on. Otherwise the box is project membership.
+          const isOwner = p.client_id === clientId;
           return (
             <label key={p.id} className="flex items-center justify-between gap-3 py-2 text-sm">
               <span className="flex items-center gap-2">
-                <input type="checkbox" name="project_ids" value={p.id} defaultChecked={mine} className="h-4 w-4 rounded border-slate-300 text-primary" />
+                <input
+                  type="checkbox"
+                  name="project_ids"
+                  value={p.id}
+                  defaultChecked={isOwner || memberProjectIds.includes(p.id)}
+                  disabled={isOwner}
+                  className="h-4 w-4 rounded border-slate-300 text-primary"
+                />
                 <span className="font-medium text-slate-800">{p.name}</span>
-                {takenByOther && <span className="text-xs text-amber-600">משויך כעת ל{p.ownerName || "לקוח אחר"}</span>}
+                {isOwner ? (
+                  <span className="text-xs text-primary">לקוח ראשי</span>
+                ) : (
+                  p.ownerName && <span className="text-xs text-slate-500">לקוח ראשי: {p.ownerName}</span>
+                )}
               </span>
               <span className="text-xs text-slate-500">
                 {p.is_build ? "פרוייקט הקמה" : p.is_retainer ? "ריטיינר" : `נותרו ${formatHours(p.hours_remaining)}`}

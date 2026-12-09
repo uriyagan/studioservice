@@ -14,6 +14,26 @@ const withDownload = (url: string, name: string) =>
     ? `${url}${url.includes("?") ? "&" : "?"}download=${encodeURIComponent(name)}`
     : url;
 
+// A client may act on a task if they are the project's primary client or a
+// project member. `db` is the user-scoped client; RLS lets a user read their
+// own project_members rows.
+async function isTaskClient(
+  db: { from: (t: string) => any },
+  ticket: { project_id?: string | null; projects?: { client_id: string | null } | null } | null,
+  userId: string
+): Promise<boolean> {
+  if (!ticket) return false;
+  if (ticket.projects?.client_id === userId) return true;
+  if (!ticket.project_id) return false;
+  const { data } = await db
+    .from("project_members")
+    .select("profile_id")
+    .eq("project_id", ticket.project_id)
+    .eq("profile_id", userId)
+    .maybeSingle();
+  return !!data;
+}
+
 export interface ThreadMessage {
   id: string;
   direction: "in" | "out";
@@ -173,10 +193,10 @@ export async function getMyTaskAttachments(
     const db = supabase as unknown as { from: (t: string) => any };
     const { data: t } = await db
       .from("tickets")
-      .select("projects(client_id)")
+      .select("project_id, projects(client_id)")
       .eq("id", ticketId)
       .maybeSingle();
-    if (!t || t.projects?.client_id !== user.id) return [];
+    if (!(await isTaskClient(db, t, user.id))) return [];
 
     const adb = createAdminClient() as unknown as {
       from: (t: string) => any;
@@ -224,10 +244,10 @@ export async function recordMessageAttachment(input: {
       // Client: confirm they own the ticket.
       const { data: t } = await db
         .from("tickets")
-        .select("projects(client_id)")
+        .select("project_id, projects(client_id)")
         .eq("id", input.ticketId)
         .maybeSingle();
-      if (!t || t.projects?.client_id !== user.id) return { ok: false, error: "אין הרשאה" };
+      if (!(await isTaskClient(db, t, user.id))) return { ok: false, error: "אין הרשאה" };
     }
 
     const adb = createAdminClient() as unknown as { from: (t: string) => any };
@@ -452,10 +472,10 @@ export async function sendClientReply(
     const db = supabase as unknown as { from: (t: string) => any };
     const { data: ticket } = await db
       .from("tickets")
-      .select("title, projects(name, client_id)")
+      .select("title, project_id, projects(name, client_id)")
       .eq("id", ticketId)
       .maybeSingle();
-    if (!ticket || ticket.projects?.client_id !== user.id) {
+    if (!(await isTaskClient(db, ticket, user.id))) {
       return { ok: false, error: "אין הרשאה" };
     }
 

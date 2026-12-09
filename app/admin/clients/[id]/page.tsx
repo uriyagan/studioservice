@@ -19,11 +19,14 @@ export default async function ClientCardPage({
   const { id } = await params;
   const supabase = await createClient();
 
-  const [{ data: client }, { data: projects }, { data: profiles }] = await Promise.all([
+  const db = supabase as unknown as { from: (t: string) => any };
+  const [{ data: client }, { data: projects }, { data: profiles }, { data: memberRows }] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", id).eq("role", "client").maybeSingle(),
     supabase.from("project_stats").select("*").order("name"),
     supabase.from("profiles").select("id, name"),
+    db.from("project_members").select("project_id").eq("profile_id", id),
   ]);
+  const memberProjectIds = ((memberRows ?? []) as { project_id: string }[]).map((m) => m.project_id);
 
   if (!client) notFound();
   const c = client as Profile;
@@ -60,7 +63,7 @@ export default async function ClientCardPage({
 
         <Card>
           <h2 className="mb-4 font-semibold text-slate-900">פרויקטים משויכים</h2>
-          <ClientProjects clientId={c.id} projects={projectOpts} />
+          <ClientProjects clientId={c.id} projects={projectOpts} memberProjectIds={memberProjectIds} />
         </Card>
       </div>
 

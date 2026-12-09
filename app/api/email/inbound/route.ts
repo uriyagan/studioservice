@@ -129,8 +129,15 @@ export async function POST(req: NextRequest) {
       .eq("id", ticketId)
       .maybeSingle();
     const taskTitle = ticket?.title || subject || "המשימה";
+    // Name the person who actually replied (any project member), falling
+    // back to the project's primary client, then to the raw address.
     let clientName = fromEmail;
-    if (ticket?.projects?.client_id) {
+    const { data: sender } = fromEmail
+      ? await db.from("profiles").select("name").ilike("email", fromEmail).maybeSingle()
+      : { data: null };
+    if (sender?.name) {
+      clientName = sender.name;
+    } else if (ticket?.projects?.client_id) {
       const { data: c } = await db.from("profiles").select("name").eq("id", ticket.projects.client_id).maybeSingle();
       clientName = c?.name || fromEmail;
     }
