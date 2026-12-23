@@ -32,7 +32,7 @@
 ```bash
 npm run dev          # http://localhost:3000 (או preview_start עם "dev" מ-.claude/launch.json)
 npx tsc --noEmit     # לפני כל קומיט
-npm run build        # לשינויים גדולים. לעצור קודם את שרת ה-dev (חולקים את .next)
+npm run build        # לשינויים גדולים. מ-Next 16 אפשר במקביל ל-dev (dev כותב ל-.next/dev)
 git push origin main # GitHub Actions -> Cloudflare, כ-1 עד 2 דקות
 gh run watch         # מעקב אחרי הפריסה
 ```
@@ -42,7 +42,7 @@ gh run watch         # מעקב אחרי הפריסה
 
 ## סטאק ומבנה
 
-Next.js 15 (App Router) + React 19 + Server Actions, Tailwind, Supabase (Postgres, Auth, Storage, RLS),
+Next.js 16 (App Router, Turbopack) + React 19 + Server Actions, Tailwind, Supabase (Postgres, Auth, Storage, RLS),
 Stripe (LIVE בפרודקשן), Resend (יוצא ונכנס), Cloudflare Workers דרך OpenNext.
 
 - `app/`: מסכים (`admin/`, `portal/`), `actions/` (Server Actions), `api/` (webhooks, cron, version)
